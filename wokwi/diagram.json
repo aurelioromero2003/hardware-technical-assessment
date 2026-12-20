@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "author": "Cobot Workstation",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": -160,
+      "left": -120,
+      "attrs": { "distance": "13" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot1",
+      "top": -150,
+      "left": 180,
+      "attrs": { "value": "300" }
+    },
+    { "type": "wokwi-slide-switch", "id": "btn_estop", "top": 138.8, "left": 339.1, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "sw_defect", "top": 206, "left": 204.7, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo1", "top": -21.2, "left": 326.4, "attrs": {} },
+    {
+      "type": "wokwi-servo",
+      "id": "servo2",
+      "top": 36.4,
+      "left": -355.2,
+      "rotate": 180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_yellow",
+      "top": 279.6,
+      "left": -187.8,
+      "rotate": 180,
+      "attrs": { "color": "yellow", "label": "READY" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_green",
+      "top": 279.6,
+      "left": -245.4,
+      "rotate": 180,
+      "attrs": { "color": "green", "label": "WORKING" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_blue",
+      "top": 279.6,
+      "left": -111,
+      "rotate": 180,
+      "attrs": { "color": "blue", "label": "COMPLETED" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_orange",
+      "top": 279.6,
+      "left": -43.8,
+      "rotate": 180,
+      "attrs": { "color": "orange", "label": "REJECTED" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_red",
+      "top": 270,
+      "left": 81,
+      "rotate": 180,
+      "attrs": { "color": "red", "label": "SAFE_STOP" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 216,
+      "left": -163.75,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 216,
+      "left": -106.15,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 216,
+      "left": -48.55,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r4",
+      "top": 216,
+      "left": 9.05,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r5",
+      "top": 216,
+      "left": 57.05,
+      "rotate": 270,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_ultra",
+      "top": -192,
+      "left": -115.2,
+      "attrs": { "text": "SENSOR PRESENCIA" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_pot",
+      "top": -180,
+      "left": 180,
+      "attrs": { "text": "TEMP MOTOR" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_servo1",
+      "top": -48,
+      "left": 307.2,
+      "attrs": { "text": "SERVO 1: BRAZO ROBOTICO" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_servo2",
+      "top": 38.4,
+      "left": -326.4,
+      "attrs": { "text": "SERVO 2: CLASIFICADOR" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_estop",
+      "top": 115.2,
+      "left": 278.4,
+      "attrs": { "text": "SW1: E-STOP (IZQ = PARO)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_defect",
+      "top": 185,
+      "left": 200,
+      "attrs": { "text": "SW2: CALIDAD (IZQ = DEFECTO)" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "ultrasonic1:VCC", "esp:5V", "red", [ "v0" ] ],
+    [ "ultrasonic1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "ultrasonic1:TRIG", "esp:5", "blue", [ "v0" ] ],
+    [ "ultrasonic1:ECHO", "esp:18", "green", [ "v0" ] ],
+    [ "pot1:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "pot1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot1:SIG", "esp:34", "orange", [ "v0" ] ],
+    [ "btn_estop:2", "esp:25", "purple", [ "h0" ] ],
+    [ "btn_estop:1", "esp:GND.2", "black", [ "h0" ] ],
+    [ "sw_defect:2", "esp:32", "cyan", [ "h0" ] ],
+    [ "sw_defect:1", "esp:GND.2", "black", [ "h0" ] ],
+    [ "servo1:V+", "esp:5V", "red", [ "h0" ] ],
+    [ "servo1:GND", "esp:GND.2", "black", [ "h0" ] ],
+    [ "servo1:PWM", "esp:13", "gold", [ "h0" ] ],
+    [ "servo2:V+", "esp:5V", "red", [ "h0" ] ],
+    [ "servo2:GND", "esp:GND.2", "black", [ "h0" ] ],
+    [ "servo2:PWM", "esp:12", "white", [ "h0" ] ],
+    [ "led_yellow:A", "esp:27", "yellow", [ "v0" ] ],
+    [ "led_yellow:C", "r1:1", "black", [ "v0" ] ],
+    [ "r1:2", "esp:GND.1", "black", [ "v0" ] ],
+    [ "led_green:A", "esp:14", "green", [ "v0" ] ],
+    [ "led_green:C", "r2:1", "black", [ "v0" ] ],
+    [ "r2:2", "esp:GND.1", "black", [ "v0" ] ],
+    [ "led_blue:A", "esp:33", "blue", [ "v0" ] ],
+    [ "led_blue:C", "r3:1", "black", [ "v0" ] ],
+    [ "r3:2", "esp:GND.1", "black", [ "v0" ] ],
+    [ "led_orange:A", "esp:4", "orange", [ "v0" ] ],
+    [ "led_orange:C", "r4:1", "black", [ "v0" ] ],
+    [ "r4:2", "esp:GND.1", "black", [ "v0" ] ],
+    [ "led_red:A", "esp:26", "red", [ "v0" ] ],
+    [ "led_red:C", "r5:1", "black", [ "v0" ] ],
+    [ "r5:2", "esp:GND.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
