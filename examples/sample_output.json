@@ -1,0 +1,56 @@
+[
+  {
+    "Timestamp": "2026-12-20 02:48:25",
+    "Machine ID": "MC-001",
+    "Product ID": "PRD-001",
+    "Cycle Time": 6.08,
+    "Production Status": "Completed",
+    "Defect Count": 0,
+    "Temperature": 41.9
+  },
+  {
+    "Timestamp": "2026-12-20 02:48:40",
+    "Machine ID": "MC-001",
+    "Product ID": "PRD-002",
+    "Cycle Time": 6.2,
+    "Production Status": "Completed",
+    "Defect Count": 0,
+    "Temperature": 41.9
+  },
+  {
+    "Timestamp": "2026-12-20 02:49:00",
+    "Machine ID": "MC-001",
+    "Product ID": "PRD-003",
+    "Cycle Time": 6.17,
+    "Production Status": "Rejected",
+    "Defect Count": 2,
+    "Temperature": 41.9
+  },
+  {
+    "Timestamp": "2026-12-20 02:49:17",
+    "Machine ID": "MC-001",
+    "Product ID": "PRD-004",
+    "Cycle Time": 6.48,
+    "Production Status": "Rejected",
+    "Defect Count": 2,
+    "Temperature": 41.9
+  },
+  {
+    "Timestamp": "2026-12-20 02:49:28",
+    "Machine ID": "MC-001",
+    "Product ID": "NONE",
+    "Cycle Time": 0.0,
+    "Production Status": "Downtime",
+    "Defect Count": 0,
+    "Temperature": 76.4
+  },
+  {
+    "Timestamp": "2026-12-20 02:49:38",
+    "Machine ID": "MC-001",
+    "Product ID": "NONE",
+    "Cycle Time": 0.0,
+    "Production Status": "Downtime",
+    "Defect Count": 0,
+    "Temperature": 42.5
+  }
+]
