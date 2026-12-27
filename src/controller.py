@@ -1,106 +1,89 @@
 import time
 import random
-from enum import Enum
 from datetime import datetime
-from typing import Dict, Any, Optional
-from src.sensors import CobotTelemetry
 
+class CobotController:
+    def __init__(self, temp_max=75.0):
+        self.temp_max = temp_max
+        self.estado_actual = "IDLE"
+        self.completados = 0
+        self.rechazados = 0
+        self.ultimo_estado_contado = "IDLE"
+        self.inicio_ciclo = None
+        self.defectos_pieza = 0
 
-class SupervisorState(str, Enum):
-    IDLE = "IDLE"
-    READY = "READY"
-    WORKING = "WORKING"
-    COMPLETED = "COMPLETED"
-    REJECTED = "REJECTED"
-    SAFE_STOP = "SAFE_STOP"
+    def procesar_datos(self, lectura):
+        comando_remoto = None
+        alerta = None
 
-
-class CobotSupervisorController:
-    def __init__(self, temp_limit_c: float = 75.0):
-        self.temp_limit_c = temp_limit_c
-        self.current_state: SupervisorState = SupervisorState.IDLE
-        self.completed_count: int = 0
-        self.rejected_count: int = 0
-        self._last_counted_state: str = "IDLE"
-        self._cycle_start_time: Optional[float] = None
-        self._current_part_defects: int = 0
-
-    def process_telemetry(self, telemetry: CobotTelemetry) -> Dict[str, Any]:
-        command_to_device: Optional[str] = None
-        alert: Optional[str] = None
-
-        # 1. Reglas críticas de seguridad (Prioridad máxima)
-        if telemetry.estop:
-            self.current_state = SupervisorState.SAFE_STOP
-            alert = "SAFETY_FAULT: E-STOP activado en celda"
-        elif telemetry.motor_temp > self.temp_limit_c:
-            self.current_state = SupervisorState.SAFE_STOP
-            alert = f"SAFETY_FAULT: Sobretemperatura ({telemetry.motor_temp:.1f}°C > {self.temp_limit_c}°C)"
-            if telemetry.device_state != "SAFE_STOP":
-                command_to_device = "SAFE_STOP"
+        # 1. Revisar condiciones de paro o falla
+        if lectura["estop"]:
+            self.estado_actual = "SAFE_STOP"
+            alerta = "PARO DE EMERGENCIA ACTIVADO"
+        elif lectura["motor_temp"] > self.temp_max:
+            self.estado_actual = "SAFE_STOP"
+            alerta = f"SOBRETEMPERATURA: {lectura['motor_temp']} C"
+            if lectura["state"] != "SAFE_STOP":
+                comando_remoto = "SAFE_STOP"
         else:
-            try:
-                self.current_state = SupervisorState(telemetry.device_state)
-            except ValueError:
-                self.current_state = SupervisorState.SAFE_STOP
-                alert = f"UNKNOWN_DEVICE_STATE: {telemetry.device_state}"
-
-        # 2. Medición de Cycle Time real del proceso
-        if self.current_state in {SupervisorState.READY, SupervisorState.WORKING}:
-            if self._cycle_start_time is None:
-                self._cycle_start_time = time.monotonic()
-            self._current_part_defects = 0
-        elif self.current_state == SupervisorState.IDLE:
-            self._cycle_start_time = None
-            self._current_part_defects = 0
-
-        cycle_time_sec = 0.0
-        if self.current_state in {SupervisorState.COMPLETED, SupervisorState.REJECTED}:
-            if self._cycle_start_time is not None:
-                cycle_time_sec = round(time.monotonic() - self._cycle_start_time, 2)
+            estados_validos = ["IDLE", "READY", "WORKING", "COMPLETED", "REJECTED", "SAFE_STOP"]
+            if lectura["state"] in estados_validos:
+                self.estado_actual = lectura["state"]
             else:
-                cycle_time_sec = 4.5
+                self.estado_actual = "SAFE_STOP"
+                alerta = "ESTADO DESCONOCIDO"
 
-        # 3. Conteo total de sesión y asignación de defectos (1 a 3) por pieza rechazada
-        if self.current_state == SupervisorState.COMPLETED and self._last_counted_state != "COMPLETED":
-            self.completed_count += 1
-            self._current_part_defects = 0
-        elif self.current_state == SupervisorState.REJECTED and self._last_counted_state != "REJECTED":
-            self.rejected_count += 1
-            self._current_part_defects = random.randint(1, 3)
-            alert = (
-                f"QUALITY_REJECT: Pieza {telemetry.product_id} con "
-                f"{self._current_part_defects} defecto(s) desviada a tolva de rechazo"
-            )
+        # 2. Calcular tiempo de ciclo
+        if self.estado_actual in ["READY", "WORKING"]:
+            if self.inicio_ciclo is None:
+                self.inicio_ciclo = time.time()
+            self.defectos_pieza = 0
+        elif self.estado_actual == "IDLE":
+            self.inicio_ciclo = None
+            self.defectos_pieza = 0
 
-        self._last_counted_state = self.current_state.value
+        tiempo_ciclo = 0.0
+        if self.estado_actual in ["COMPLETED", "REJECTED"]:
+            if self.inicio_ciclo is not None:
+                tiempo_ciclo = round(time.time() - self.inicio_ciclo, 2)
+            else:
+                tiempo_ciclo = 4.5
 
-        # Mapeo de estado al formato estándar: Completed, Rejected o Downtime
-        status_map = {
-            SupervisorState.COMPLETED: "Completed",
-            SupervisorState.REJECTED: "Rejected",
-            SupervisorState.SAFE_STOP: "Downtime",
-        }
-        production_status = status_map.get(self.current_state, self.current_state.value)
+        # 3. Contar piezas y asignar defectos entre 1 y 3 si fue rechazada
+        if self.estado_actual == "COMPLETED" and self.ultimo_estado_contado != "COMPLETED":
+            self.completados += 1
+            self.defectos_pieza = 0
+        elif self.estado_actual == "REJECTED" and self.ultimo_estado_contado != "REJECTED":
+            self.rechazados += 1
+            self.defectos_pieza = random.randint(1, 3)
+            alerta = f"Pieza {lectura['product_id']} rechazada con {self.defectos_pieza} defecto(s)"
 
-        # Registro homologado con las 7 columnas del dataset industrial
-        production_record = {
+        self.ultimo_estado_contado = self.estado_actual
+
+        # Mapear estado al formato del dataset
+        if self.estado_actual == "COMPLETED":
+            status_csv = "Completed"
+        elif self.estado_actual == "REJECTED":
+            status_csv = "Rejected"
+        elif self.estado_actual == "SAFE_STOP":
+            status_csv = "Downtime"
+        else:
+            status_csv = self.estado_actual
+
+        registro = {
             "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "Machine ID": telemetry.machine_id,
-            "Product ID": telemetry.product_id,
-            "Cycle Time": 0.0 if self.current_state == SupervisorState.SAFE_STOP else cycle_time_sec,
-            "Production Status": production_status,
-            "Defect Count": self._current_part_defects if self.current_state == SupervisorState.REJECTED else 0,
-            "Temperature": round(telemetry.motor_temp, 2),
+            "Machine ID": lectura["machine_id"],
+            "Product ID": lectura["product_id"],
+            "Cycle Time": 0.0 if self.estado_actual == "SAFE_STOP" else tiempo_ciclo,
+            "Production Status": status_csv,
+            "Defect Count": self.defectos_pieza if self.estado_actual == "REJECTED" else 0,
+            "Temperature": round(lectura["motor_temp"], 2)
         }
 
         return {
-            "supervisor_state": self.current_state.value,
-            "production_record": production_record,
-            "production_metrics": {
-                "completed_total": self.completed_count,
-                "rejected_total": self.rejected_count,
-            },
-            "alert": alert,
-            "command_to_device": command_to_device,
+            "estado": self.estado_actual,
+            "banda_activa": lectura["conveyor_running"],
+            "registro": registro,
+            "alerta": alerta,
+            "comando": comando_remoto
         }

@@ -1,56 +1,46 @@
 import json
-from pathlib import Path
-from src.sensors import CobotTelemetry
-from src.controller import CobotSupervisorController
-from src.communication import CobotMQTTClient
-
+import os
+from src.sensors import validar_lectura
+from src.controller import CobotController
+from src.communication import MqttCobot
 
 def main():
-    controller = CobotSupervisorController(temp_limit_c=75.0)
-    sample_output_path = Path("examples/sample_output.json")
-    event_history = []
-    last_logged_state = None
+    controlador = CobotController(temp_max=75.0)
+    historial = []
+    ultimo_guardado = None
+    ruta_salida = os.path.join("examples", "sample_output.json")
 
-    def handle_telemetry(raw_payload: dict):
-        nonlocal last_logged_state
+    def procesar_mensaje(datos_crudos):
+        nonlocal ultimo_guardado
         try:
-            telemetry = CobotTelemetry.from_payload(raw_payload)
-            result = controller.process_telemetry(telemetry)
-            current_state = result["supervisor_state"]
-            record = result["production_record"]
+            lectura = validar_lectura(datos_crudos)
+            resultado = controlador.procesar_datos(lectura)
+            estado = resultado["estado"]
+            reg = resultado["registro"]
 
-            if result["command_to_device"]:
-                mqtt_client.send_command(result["command_to_device"])
+            if resultado["comando"]:
+                mqtt_app.enviar_comando(resultado["comando"])
 
-            print(
-                f"[{current_state}] "
-                f"Prod: {record['Product ID']} | "
-                f"Status: {record['Production Status']} | "
-                f"Cycle: {record['Cycle Time']}s | "
-                f"Temp: {record['Temperature']}°C | "
-                f"Defects: {record['Defect Count']}"
-            )
-            if result["alert"]:
-                print(f"   >>> ALERTA: {result['alert']}")
+            banda_txt = "ON" if resultado["banda_activa"] else "OFF"
+            print(f"[{estado}] Banda: {banda_txt} | Prod: {reg['Product ID']} | Ciclo: {reg['Cycle Time']}s | Temp: {reg['Temperature']}C | Defectos: {reg['Defect Count']}")
 
-            # Guarda en sample_output.json solo los eventos finales o de paro
-            if current_state in {"COMPLETED", "REJECTED", "SAFE_STOP"}:
-                if current_state != last_logged_state:
-                    event_history.append(record)
-                    if sample_output_path.parent.exists():
-                        sample_output_path.write_text(
-                            json.dumps(event_history, indent=2), encoding="utf-8"
-                        )
+            if resultado["alerta"]:
+                print("  ALERTA:", resultado["alerta"])
 
-            last_logged_state = current_state
+            if estado in ["COMPLETED", "REJECTED", "SAFE_STOP"]:
+                if estado != ultimo_guardado:
+                    historial.append(reg)
+                    with open(ruta_salida, "w", encoding="utf-8") as f:
+                        json.dump(historial, f, indent=2)
+
+            ultimo_guardado = estado
 
         except ValueError as err:
-            print(f"[SENSOR FILTER] Lectura descartada: {err}")
+            print("Dato descartado:", err)
 
-    mqtt_client = CobotMQTTClient(on_message_callback=handle_telemetry)
-    print("Iniciando Supervisor Digital Twin del Cobot...")
-    mqtt_client.start()
-
+    mqtt_app = MqttCobot(al_recibir=procesar_mensaje)
+    print("Iniciando monitoreo del Cobot...")
+    mqtt_app.iniciar()
 
 if __name__ == "__main__":
     main()

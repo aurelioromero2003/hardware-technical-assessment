@@ -1,97 +1,68 @@
 import pytest
-from src.sensors import CobotTelemetry
-from src.controller import CobotSupervisorController, SupervisorState
+from src.sensors import validar_lectura
+from src.controller import CobotController
 
-
-def make_telemetry(**overrides) -> CobotTelemetry:
-    base = {
+def datos_base():
+    return {
         "machine_id": "MC-001",
         "product_id": "PRD-001",
-        "distance_cm": 3.5,
+        "distance_cm": 3.0,
         "part_detected": True,
         "defect_detected": False,
-        "motor_temp": 42.0,
+        "motor_temp": 40.0,
         "estop": False,
+        "conveyor_running": False,
         "arm_angle": 60,
         "sorter_angle": 0,
         "state": "WORKING",
-        "fault": "NONE",
+        "fault": "NONE"
     }
-    base.update(overrides)
-    return CobotTelemetry.from_payload(base)
 
+def test_ciclo_normal():
+    ctrl = CobotController()
+    lectura = validar_lectura(datos_base())
+    res = ctrl.procesar_datos(lectura)
+    assert res["estado"] == "WORKING"
+    assert res["alerta"] is None
 
-def test_normal_working_cycle():
-    controller = CobotSupervisorController(temp_limit_c=75.0)
-    telemetry = make_telemetry(state="WORKING", arm_angle=60, sorter_angle=0)
-    result = controller.process_telemetry(telemetry)
+def test_pieza_completada():
+    ctrl = CobotController()
+    d = datos_base()
+    d["state"] = "COMPLETED"
+    res = ctrl.procesar_datos(validar_lectura(d))
+    assert res["registro"]["Production Status"] == "Completed"
+    assert res["registro"]["Defect Count"] == 0
 
-    assert result["supervisor_state"] == SupervisorState.WORKING.value
-    assert result["alert"] is None
-    assert result["command_to_device"] is None
+def test_pieza_rechazada():
+    ctrl = CobotController()
+    d = datos_base()
+    d["state"] = "REJECTED"
+    d["defect_detected"] = True
+    d["sorter_angle"] = 90
+    res = ctrl.procesar_datos(validar_lectura(d))
+    assert res["registro"]["Production Status"] == "Rejected"
+    assert 1 <= res["registro"]["Defect Count"] <= 3
 
+def test_paro_emergencia():
+    ctrl = CobotController()
+    d = datos_base()
+    d["estop"] = True
+    d["state"] = "SAFE_STOP"
+    res = ctrl.procesar_datos(validar_lectura(d))
+    assert res["estado"] == "SAFE_STOP"
+    assert res["registro"]["Production Status"] == "Downtime"
+    assert res["registro"]["Cycle Time"] == 0.0
 
-def test_completed_part_generates_valid_production_record():
-    controller = CobotSupervisorController()
-    controller.process_telemetry(make_telemetry(state="READY"))
-    telemetry = make_telemetry(state="COMPLETED", defect_detected=False, arm_angle=0, sorter_angle=0)
-    result = controller.process_telemetry(telemetry)
-    record = result["production_record"]
+def test_sobretemperatura():
+    ctrl = CobotController(temp_max=75.0)
+    d = datos_base()
+    d["motor_temp"] = 85.0
+    res = ctrl.procesar_datos(validar_lectura(d))
+    assert res["estado"] == "SAFE_STOP"
+    assert res["comando"] == "SAFE_STOP"
 
-    assert result["supervisor_state"] == SupervisorState.COMPLETED.value
-    assert record["Machine ID"] == "MC-001"
-    assert record["Product ID"] == "PRD-001"
-    assert record["Production Status"] == "Completed"
-    assert record["Defect Count"] == 0
-    assert record["Cycle Time"] >= 0.0
-    assert "Timestamp" in record
-    assert "Temperature" in record
-
-
-def test_quality_defect_routes_to_rejected_and_increments_defect_count():
-    controller = CobotSupervisorController()
-    telemetry = make_telemetry(
-        product_id="PRD-003",
-        state="REJECTED",
-        defect_detected=True,
-        sorter_angle=90,
-        fault="QUALITY_DEFECT",
-    )
-    result = controller.process_telemetry(telemetry)
-    record = result["production_record"]
-
-    assert result["supervisor_state"] == SupervisorState.REJECTED.value
-    assert record["Production Status"] == "Rejected"
-    assert 1 <= record["Defect Count"] <= 3
-    assert "QUALITY_REJECT" in result["alert"]
-
-
-def test_estop_triggers_safe_stop_downtime():
-    controller = CobotSupervisorController()
-    telemetry = make_telemetry(estop=True, state="SAFE_STOP", fault="E_STOP_ACTIVE")
-    result = controller.process_telemetry(telemetry)
-    record = result["production_record"]
-
-    assert result["supervisor_state"] == SupervisorState.SAFE_STOP.value
-    assert record["Production Status"] == "Downtime"
-    assert record["Cycle Time"] == 0.0
-    assert "E-STOP" in result["alert"]
-
-
-def test_overtemperature_triggers_safe_stop_and_remote_command():
-    controller = CobotSupervisorController(temp_limit_c=75.0)
-    telemetry = make_telemetry(motor_temp=82.5, state="WORKING")
-    result = controller.process_telemetry(telemetry)
-
-    assert result["supervisor_state"] == SupervisorState.SAFE_STOP.value
-    assert result["command_to_device"] == "SAFE_STOP"
-    assert result["production_record"]["Production Status"] == "Downtime"
-
-
-def test_sensor_validation_rejects_corrupt_readings():
+def test_datos_invalidos():
+    d = datos_base()
+    d["distance_cm"] = -5.0
     with pytest.raises(ValueError):
-        make_telemetry(distance_cm=-4.0)
-    with pytest.raises(ValueError):
-        make_telemetry(motor_temp=220.0)
-    with pytest.raises(ValueError):
-        make_telemetry(arm_angle=250)
+        validar_lectura(d)

@@ -1,45 +1,35 @@
 import json
-from typing import Callable, Dict, Any
 import paho.mqtt.client as mqtt
 
-
-class CobotMQTTClient:
-    def __init__(
-        self,
-        broker: str = "test.mosquitto.org",
-        port: int = 1883,
-        telemetry_topic: str = "bosch/cobot/workstation/telemetry",
-        command_topic: str = "bosch/cobot/workstation/command",
-        on_message_callback: Callable[[Dict[str, Any]], None] = None,
-    ):
+class MqttCobot:
+    def __init__(self, broker="test.mosquitto.org", puerto=1883, al_recibir=None):
         self.broker = broker
-        self.port = port
-        self.telemetry_topic = telemetry_topic
-        self.command_topic = command_topic
-        self.on_message_callback = on_message_callback
+        self.puerto = puerto
+        self.topic_sub = "bosch/cobot/workstation/telemetry"
+        self.topic_pub = "bosch/cobot/workstation/command"
+        self.al_recibir = al_recibir
 
-        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
-        self.client.on_connect = self._on_connect
-        self.client.on_message = self._on_message
+        self.cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        self.cliente.on_connect = self.on_connect
+        self.cliente.on_message = self.on_message
 
-    def _on_connect(self, client, userdata, flags, reason_code, properties):
-        print(f"[MQTT] Conectado a {self.broker} (rc={reason_code})")
-        client.subscribe(self.telemetry_topic)
-        print(f"[MQTT] Suscrito a telemetría: {self.telemetry_topic}\n")
+    def on_connect(self, client, userdata, flags, reason_code, properties):
+        print("Conectado al broker MQTT:", self.broker)
+        client.subscribe(self.topic_sub)
 
-    def _on_message(self, client, userdata, msg):
+    def on_message(self, client, userdata, msg):
         try:
-            payload_text = msg.payload.decode("utf-8")
-            data = json.loads(payload_text)
-            if self.on_message_callback:
-                self.on_message_callback(data)
-        except json.JSONDecodeError:
-            print(f"[MQTT ERROR] Mensaje JSON malformado: {msg.payload}")
+            texto = msg.payload.decode("utf-8")
+            datos = json.loads(texto)
+            if self.al_recibir:
+                self.al_recibir(datos)
+        except Exception as e:
+            print("Error leyendo mensaje:", e)
 
-    def send_command(self, command: str):
-        self.client.publish(self.command_topic, command)
-        print(f"[MQTT TX -> {self.command_topic}] Comando enviado: {command}")
+    def enviar_comando(self, cmd):
+        self.cliente.publish(self.topic_pub, cmd)
+        print("Comando enviado al ESP32:", cmd)
 
-    def start(self):
-        self.client.connect(self.broker, self.port, 60)
-        self.client.loop_forever()
+    def iniciar(self):
+        self.cliente.connect(self.broker, self.puerto, 60)
+        self.cliente.loop_forever()

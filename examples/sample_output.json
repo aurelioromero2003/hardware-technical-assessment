@@ -1,56 +1,56 @@
 [
   {
-    "Timestamp": "2026-12-20 02:48:25",
+    "Timestamp": "2026-12-26 23:31:05",
     "Machine ID": "MC-001",
-    "Product ID": "PRD-001",
-    "Cycle Time": 6.08,
-    "Production Status": "Completed",
+    "Product ID": "NONE",
+    "Cycle Time": 0.0,
+    "Production Status": "Downtime",
     "Defect Count": 0,
-    "Temperature": 41.9
+    "Temperature": 42.0
   },
   {
-    "Timestamp": "2026-12-20 02:48:40",
+    "Timestamp": "2026-12-26 23:32:34",
     "Machine ID": "MC-001",
     "Product ID": "PRD-002",
-    "Cycle Time": 6.2,
+    "Cycle Time": 17.72,
     "Production Status": "Completed",
     "Defect Count": 0,
-    "Temperature": 41.9
+    "Temperature": 42.0
   },
   {
-    "Timestamp": "2026-12-20 02:49:00",
+    "Timestamp": "2026-12-26 23:33:13",
     "Machine ID": "MC-001",
     "Product ID": "PRD-003",
-    "Cycle Time": 6.17,
+    "Cycle Time": 18.22,
     "Production Status": "Rejected",
-    "Defect Count": 2,
-    "Temperature": 41.9
+    "Defect Count": 3,
+    "Temperature": 42.0
   },
   {
-    "Timestamp": "2026-12-20 02:49:17",
-    "Machine ID": "MC-001",
-    "Product ID": "PRD-004",
-    "Cycle Time": 6.48,
-    "Production Status": "Rejected",
-    "Defect Count": 2,
-    "Temperature": 41.9
-  },
-  {
-    "Timestamp": "2026-12-20 02:49:28",
+    "Timestamp": "2026-12-26 23:33:37",
     "Machine ID": "MC-001",
     "Product ID": "NONE",
     "Cycle Time": 0.0,
     "Production Status": "Downtime",
     "Defect Count": 0,
-    "Temperature": 76.4
+    "Temperature": 42.0
   },
   {
-    "Timestamp": "2026-12-20 02:49:38",
+    "Timestamp": "2026-12-26 23:33:52",
     "Machine ID": "MC-001",
     "Product ID": "NONE",
     "Cycle Time": 0.0,
     "Production Status": "Downtime",
     "Defect Count": 0,
-    "Temperature": 42.5
+    "Temperature": 90.8
+  },
+  {
+    "Timestamp": "2026-12-26 23:34:00",
+    "Machine ID": "MC-001",
+    "Product ID": "NONE",
+    "Cycle Time": 0.0,
+    "Production Status": "Downtime",
+    "Defect Count": 0,
+    "Temperature": 86.6
   }
 ]
