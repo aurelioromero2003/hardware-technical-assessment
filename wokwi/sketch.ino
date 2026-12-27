@@ -2,277 +2,243 @@
 #include <PubSubClient.h>
 #include <ESP32Servo.h>
 
-// Red y Broker MQTT
 const char* ssid = "Wokwi-GUEST";
 const char* password = "";
 const char* mqtt_server = "test.mosquitto.org";
-const char* topic_telemetry = "bosch/cobot/workstation/telemetry";
-const char* topic_command = "bosch/cobot/workstation/command";
+const char* topic_datos = "bosch/cobot/workstation/telemetry";
+const char* topic_comandos = "bosch/cobot/workstation/command";
 
-// Pines de Sensores
-const int PIN_TRIG = 5;
-const int PIN_ECHO = 18;
-const int PIN_TORQUE_POT = 34;
-const int PIN_ESTOP_SW = 25;
-const int PIN_DEFECT_SW = 32;
+// Pines
+const int trigPin = 5;
+const int echoPin = 18;
+const int potPin = 34;
+const int swEstop = 25;
+const int swCalidad = 32;
 
-// Pines de Actuadores
-const int PIN_SERVO_ARM = 13;
-const int PIN_SERVO_SORTER = 12;
-const int PIN_LED_YELLOW = 27; // READY
-const int PIN_LED_GREEN = 14;  // WORKING
-const int PIN_LED_BLUE = 33;   // COMPLETED
-const int PIN_LED_ORANGE = 4;  // REJECTED
-const int PIN_LED_RED = 26;    // SAFE_STOP
+const int servoBrazoPin = 13;
+const int servoClasifPin = 12;
+const int stepPin = 19;
+const int dirPin = 23;
 
-// Umbrales y tiempos de ciclo
-const float DIST_THRESHOLD_CM = 10.0;
-const float TEMP_MAX_C = 75.0;
-const int WORK_CYCLES_REQUIRED = 3; // Pasos de trabajo antes de inspeccionar
+const int ledAmarillo = 27;
+const int ledVerde = 14;
+const int ledAzul = 33;
+const int ledNaranja = 4;
+const int ledRojo = 26;
 
 WiFiClient espClient;
 PubSubClient client(espClient);
-Servo cobotArm;
-Servo sorterGate;
+Servo brazo;
+Servo clasificador;
 
-enum CobotState {
-  STATE_IDLE,
-  STATE_READY,
-  STATE_WORKING,
-  STATE_COMPLETED,
-  STATE_REJECTED,
-  STATE_SAFE_STOP
-};
+String estado = "IDLE";
+int pasoTrabajo = 0;
+int anguloBrazo = 0;
+int anguloClasif = 0;
+bool bandaActiva = false;
+String falla = "NONE";
 
-CobotState currentState = STATE_IDLE;
-int workStepCounter = 0;
-int armAngle = 0;
-int sorterAngle = 0;
-String faultReason = "NONE";
+String productos[] = {"PRD-001", "PRD-002", "PRD-003", "PRD-004", "PRD-005"};
+int idxProd = 0;
+String prodActual = "NONE";
+bool habiaPieza = false;
+unsigned long ultimoEnvio = 0;
 
-// Simulación de Product IDs (PRD-001 a PRD-005)
-const char* productCatalog[] = {"PRD-001", "PRD-002", "PRD-003", "PRD-004", "PRD-005"};
-int productIndex = 0;
-String currentProductId = "NONE";
-bool wasPartPresent = false;
-
-void setup_wifi() {
-  Serial.print("Conectando a Wi-Fi");
+void conectarWifi() {
   WiFi.begin(ssid, password);
   while (WiFi.status() != WL_CONNECTED) {
     delay(400);
     Serial.print(".");
   }
-  Serial.println("\nWi-Fi conectado!");
+  Serial.println("\nWiFi conectado");
 }
 
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
+void recibirMensaje(char* topic, byte* payload, unsigned int length) {
   String msg = "";
-  for (unsigned int i = 0; i < length; i++) {
+  for (int i = 0; i < length; i++) {
     msg += (char)payload[i];
   }
   if (msg.indexOf("SAFE_STOP") >= 0) {
-    currentState = STATE_SAFE_STOP;
-    faultReason = "REMOTE_PYTHON_STOP";
-  } else if (msg.indexOf("RESET") >= 0 && currentState == STATE_SAFE_STOP) {
-    currentState = STATE_IDLE;
-    workStepCounter = 0;
-    faultReason = "NONE";
+    estado = "SAFE_STOP";
+    falla = "REMOTE_STOP";
+  } else if (msg.indexOf("RESET") >= 0) {
+    estado = "IDLE";
+    falla = "NONE";
   }
 }
 
-void reconnect() {
+void conectarMqtt() {
   while (!client.connected()) {
-    String clientId = "ESP32_Cobot_" + String(random(0xffff), HEX);
-    if (client.connect(clientId.c_str())) {
-      client.subscribe(topic_command);
+    String id = "ESP32_Cobot_" + String(random(1000, 9999));
+    if (client.connect(id.c_str())) {
+      client.subscribe(topic_comandos);
     } else {
-      delay(2000);
+      delay(1500);
     }
   }
 }
 
-float readDistanceCm() {
-  digitalWrite(PIN_TRIG, LOW);
+float medirDistancia() {
+  digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
-  digitalWrite(PIN_TRIG, HIGH);
+  digitalWrite(trigPin, HIGH);
   delayMicroseconds(10);
-  digitalWrite(PIN_TRIG, LOW);
-  long duration = pulseIn(PIN_ECHO, HIGH, 30000);
-  if (duration == 0) return 999.0;
-  return duration * 0.034 / 2.0;
+  digitalWrite(trigPin, LOW);
+  long duracion = pulseIn(echoPin, HIGH, 30000);
+  if (duracion == 0) return 999.0;
+  return duracion * 0.034 / 2.0;
 }
 
-void updateOutputs() {
-  digitalWrite(PIN_LED_YELLOW, currentState == STATE_READY ? HIGH : LOW);
-  digitalWrite(PIN_LED_GREEN, currentState == STATE_WORKING ? HIGH : LOW);
-  digitalWrite(PIN_LED_BLUE, currentState == STATE_COMPLETED ? HIGH : LOW);
-  digitalWrite(PIN_LED_ORANGE, currentState == STATE_REJECTED ? HIGH : LOW);
-  digitalWrite(PIN_LED_RED, currentState == STATE_SAFE_STOP ? HIGH : LOW);
-
-  if (currentState == STATE_WORKING) {
-    // Brazo realiza secuencia de 3 movimientos (30° -> 60° -> 90°)
-    armAngle = workStepCounter * 30;
-    sorterAngle = 0;
-  } else if (currentState == STATE_COMPLETED) {
-    // Termina ciclo: brazo regresa a home (0°) y compuerta envía a Completados (0°)
-    armAngle = 0;
-    sorterAngle = 0;
-  } else if (currentState == STATE_REJECTED) {
-    // Termina ciclo con defecto: brazo a home (0°) y compuerta desvía a Rechazados (90°)
-    armAngle = 0;
-    sorterAngle = 90;
-  } else {
-    armAngle = 0;
-    sorterAngle = 0;
-  }
-
-  cobotArm.write(armAngle);
-  sorterGate.write(sorterAngle);
-}
-
-const char* stateToString(CobotState st) {
-  switch (st) {
-    case STATE_IDLE: return "IDLE";
-    case STATE_READY: return "READY";
-    case STATE_WORKING: return "WORKING";
-    case STATE_COMPLETED: return "COMPLETED";
-    case STATE_REJECTED: return "REJECTED";
-    case STATE_SAFE_STOP: return "SAFE_STOP";
-    default: return "UNKNOWN";
+void moverBanda() {
+  // Da unos pasos mientras la banda está activa
+  digitalWrite(dirPin, HIGH);
+  for (int i = 0; i < 15; i++) {
+    digitalWrite(stepPin, HIGH);
+    delayMicroseconds(1500);
+    digitalWrite(stepPin, LOW);
+    delayMicroseconds(1500);
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_TRIG, OUTPUT);
-  pinMode(PIN_ECHO, INPUT);
-  pinMode(PIN_ESTOP_SW, INPUT_PULLUP);
-  pinMode(PIN_DEFECT_SW, INPUT_PULLUP);
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(swEstop, INPUT_PULLUP);
+  pinMode(swCalidad, INPUT_PULLUP);
+  pinMode(stepPin, OUTPUT);
+  pinMode(dirPin, OUTPUT);
 
-  pinMode(PIN_LED_YELLOW, OUTPUT);
-  pinMode(PIN_LED_GREEN, OUTPUT);
-  pinMode(PIN_LED_BLUE, OUTPUT);
-  pinMode(PIN_LED_ORANGE, OUTPUT);
-  pinMode(PIN_LED_RED, OUTPUT);
+  pinMode(ledAmarillo, OUTPUT);
+  pinMode(ledVerde, OUTPUT);
+  pinMode(ledAzul, OUTPUT);
+  pinMode(ledNaranja, OUTPUT);
+  pinMode(ledRojo, OUTPUT);
 
-  cobotArm.attach(PIN_SERVO_ARM);
-  sorterGate.attach(PIN_SERVO_SORTER);
-  cobotArm.write(0);
-  sorterGate.write(0);
+  brazo.attach(servoBrazoPin);
+  clasificador.attach(servoClasifPin);
+  brazo.write(0);
+  clasificador.write(0);
 
-  setup_wifi();
+  conectarWifi();
   client.setServer(mqtt_server, 1883);
   client.setBufferSize(512);
-  client.setCallback(mqttCallback);
+  client.setCallback(recibirMensaje);
 }
 
 void loop() {
   if (!client.connected()) {
-    reconnect();
+    conectarMqtt();
   }
   client.loop();
 
-  // 1. Lectura de sensores
-  float distanceCm = readDistanceCm();
-  int rawPot = analogRead(PIN_TORQUE_POT);
-  float motorTemp = 20.0 + (rawPot / 4095.0) * 75.0;
-  bool estopActive = (digitalRead(PIN_ESTOP_SW) == LOW);
-  bool defectDetected = (digitalRead(PIN_DEFECT_SW) == LOW);
-  bool partDetected = (distanceCm < DIST_THRESHOLD_CM);
-
-  // Asignación automática de Product ID cuando entra una pieza nueva
-  if (partDetected && !wasPartPresent) {
-    currentProductId = productCatalog[productIndex];
-    productIndex = (productIndex + 1) % 5;
-    workStepCounter = 0;
-  } else if (!partDetected) {
-    currentProductId = "NONE";
-    workStepCounter = 0;
-  }
-  wasPartPresent = partDetected;
-
-  // 2. Evaluación de seguridad (Prioridad máxima)
-  if (estopActive) {
-    currentState = STATE_SAFE_STOP;
-    faultReason = "E_STOP_ACTIVE";
-  } else if (motorTemp > TEMP_MAX_C) {
-    currentState = STATE_SAFE_STOP;
-    faultReason = "MOTOR_OVERTEMP";
-  } else if (currentState == STATE_SAFE_STOP && faultReason != "REMOTE_PYTHON_STOP") {
-    currentState = STATE_IDLE;
-    workStepCounter = 0;
-    faultReason = "NONE";
+  // Si estamos en IDLE, el motor de la banda gira continuamente buscando pieza
+  if (estado == "IDLE") {
+    bandaActiva = true;
+    moverBanda();
+  } else {
+    bandaActiva = false;
   }
 
-  // 3. Máquina de estados secuencial del Cobot
-  if (currentState != STATE_SAFE_STOP) {
-    if (!partDetected) {
-      currentState = STATE_IDLE;
-      faultReason = "NONE";
-    } else {
-      switch (currentState) {
-        case STATE_IDLE:
-          currentState = STATE_READY;
-          faultReason = "NONE";
-          break;
+  // Cada 1.5 segundos evaluamos sensores, estados y mandamos MQTT
+  if (millis() - ultimoEnvio >= 1500) {
+    ultimoEnvio = millis();
 
-        case STATE_READY:
-          currentState = STATE_WORKING;
-          workStepCounter = 1;
-          faultReason = "NONE";
-          break;
+    float dist = medirDistancia();
+    int lecturaPot = analogRead(potPin);
+    float tempMotor = 20.0 + (lecturaPot / 4095.0) * 75.0;
+    bool paroActivo = (digitalRead(swEstop) == LOW);
+    bool hayDefecto = (digitalRead(swCalidad) == LOW);
+    bool piezaDetectada = (dist < 5.0);
 
-        case STATE_WORKING:
-          if (workStepCounter < WORK_CYCLES_REQUIRED) {
-            workStepCounter++;
+    if (piezaDetectada && !habiaPieza) {
+      prodActual = productos[idxProd];
+      idxProd = (idxProd + 1) % 5;
+      pasoTrabajo = 0;
+    } else if (!piezaDetectada) {
+      prodActual = "NONE";
+      pasoTrabajo = 0;
+    }
+    habiaPieza = piezaDetectada;
+
+    // Seguridad primero
+    if (paroActivo) {
+      estado = "SAFE_STOP";
+      falla = "E_STOP_ACTIVE";
+    } else if (tempMotor > 75.0) {
+      estado = "SAFE_STOP";
+      falla = "OVER_TEMP";
+    } else if (estado == "SAFE_STOP" && falla != "REMOTE_STOP") {
+      estado = "IDLE";
+      falla = "NONE";
+    }
+
+    // Secuencia normal
+    if (estado != "SAFE_STOP") {
+      if (!piezaDetectada) {
+        estado = "IDLE";
+        falla = "NONE";
+      } else if (estado == "IDLE") {
+        estado = "READY";
+      } else if (estado == "READY") {
+        estado = "WORKING";
+        pasoTrabajo = 1;
+      } else if (estado == "WORKING") {
+        if (pasoTrabajo < 3) {
+          pasoTrabajo++;
+        } else {
+          if (hayDefecto) {
+            estado = "REJECTED";
+            falla = "QUALITY_DEFECT";
           } else {
-            // Al finalizar el trabajo, el sistema inspecciona y clasifica
-            if (defectDetected) {
-              currentState = STATE_REJECTED;
-              faultReason = "QUALITY_DEFECT";
-            } else {
-              currentState = STATE_COMPLETED;
-              faultReason = "NONE";
-            }
+            estado = "COMPLETED";
+            falla = "NONE";
           }
-          break;
-
-        case STATE_COMPLETED:
-        case STATE_REJECTED:
-          // Se mantiene en el resultado hasta que retires la pieza (> 5 cm)
-          break;
-
-        default:
-          currentState = STATE_IDLE;
-          break;
+        }
       }
     }
+
+    // Actualizar LEDs y Servos
+    digitalWrite(ledAmarillo, estado == "READY");
+    digitalWrite(ledVerde, estado == "WORKING");
+    digitalWrite(ledAzul, estado == "COMPLETED");
+    digitalWrite(ledNaranja, estado == "REJECTED");
+    digitalWrite(ledRojo, estado == "SAFE_STOP");
+
+    if (estado == "WORKING") {
+      anguloBrazo = pasoTrabajo * 30;
+      anguloClasif = 0;
+    } else if (estado == "REJECTED") {
+      anguloBrazo = 0;
+      anguloClasif = 90;
+    } else {
+      anguloBrazo = 0;
+      anguloClasif = 0;
+    }
+    brazo.write(anguloBrazo);
+    clasificador.write(anguloClasif);
+
+    bandaActiva = (estado == "IDLE");
+
+    char json[450];
+    snprintf(
+      json,
+      sizeof(json),
+      "{\"machine_id\":\"MC-001\",\"product_id\":\"%s\",\"distance_cm\":%.1f,\"part_detected\":%s,\"defect_detected\":%s,\"motor_temp\":%.1f,\"estop\":%s,\"conveyor_running\":%s,\"arm_angle\":%d,\"sorter_angle\":%d,\"state\":\"%s\",\"fault\":\"%s\"}",
+      prodActual.c_str(),
+      dist,
+      piezaDetectada ? "true" : "false",
+      hayDefecto ? "true" : "false",
+      tempMotor,
+      paroActivo ? "true" : "false",
+      bandaActiva ? "true" : "false",
+      anguloBrazo,
+      anguloClasif,
+      estado.c_str(),
+      falla.c_str()
+    );
+
+    client.publish(topic_datos, json);
+    Serial.println(json);
   }
-
-  // 4. Actuadores
-  updateOutputs();
-
-  // 5. Telemetría JSON por MQTT
-  char payload[420];
-  snprintf(
-    payload,
-    sizeof(payload),
-    "{\"machine_id\":\"MC-001\",\"product_id\":\"%s\",\"distance_cm\":%.1f,\"part_detected\":%s,\"defect_detected\":%s,\"motor_temp\":%.1f,\"estop\":%s,\"arm_angle\":%d,\"sorter_angle\":%d,\"state\":\"%s\",\"fault\":\"%s\"}",
-    currentProductId.c_str(),
-    distanceCm,
-    partDetected ? "true" : "false",
-    defectDetected ? "true" : "false",
-    motorTemp,
-    estopActive ? "true" : "false",
-    armAngle,
-    sorterAngle,
-    stateToString(currentState),
-    faultReason.c_str()
-  );
-
-  client.publish(topic_telemetry, payload);
-  Serial.println(payload);
-
-  delay(1500);
 }

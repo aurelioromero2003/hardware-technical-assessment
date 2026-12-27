@@ -1,54 +1,63 @@
 {
   "version": 1,
-  "author": "Cobot Workstation",
+  "author": "Aurelio Romero",
   "editor": "wokwi",
   "parts": [
     { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
     {
       "type": "wokwi-hc-sr04",
       "id": "ultrasonic1",
-      "top": -160,
-      "left": -120,
-      "attrs": { "distance": "13" }
+      "top": -123.3,
+      "left": -196.1,
+      "attrs": { "distance": "7" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "pot1",
-      "top": -150,
-      "left": 180,
+      "top": -212.5,
+      "left": 143.8,
       "attrs": { "value": "300" }
     },
-    { "type": "wokwi-slide-switch", "id": "btn_estop", "top": 138.8, "left": 339.1, "attrs": {} },
-    { "type": "wokwi-slide-switch", "id": "sw_defect", "top": 206, "left": 204.7, "attrs": {} },
-    { "type": "wokwi-servo", "id": "servo1", "top": -21.2, "left": 326.4, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "btn_estop", "top": 145, "left": 200, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "sw_defect", "top": 205, "left": 200, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo1", "top": -25, "left": 220, "attrs": {} },
     {
       "type": "wokwi-servo",
       "id": "servo2",
       "top": 36.4,
-      "left": -355.2,
+      "left": -403.2,
+      "rotate": 180,
+      "attrs": {}
+    },
+    { "type": "wokwi-a4988", "id": "drv1", "top": -160, "left": 350, "attrs": {} },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "motor_banda",
+      "top": -24.29,
+      "left": 452.08,
       "rotate": 180,
       "attrs": {}
     },
     {
       "type": "wokwi-led",
       "id": "led_yellow",
-      "top": 279.6,
-      "left": -187.8,
+      "top": 270,
+      "left": -235.8,
       "rotate": 180,
       "attrs": { "color": "yellow", "label": "READY" }
     },
     {
       "type": "wokwi-led",
       "id": "led_green",
-      "top": 279.6,
-      "left": -245.4,
+      "top": 270,
+      "left": -168.6,
       "rotate": 180,
       "attrs": { "color": "green", "label": "WORKING" }
     },
     {
       "type": "wokwi-led",
       "id": "led_blue",
-      "top": 279.6,
+      "top": 270,
       "left": -111,
       "rotate": 180,
       "attrs": { "color": "blue", "label": "COMPLETED" }
@@ -56,8 +65,8 @@
     {
       "type": "wokwi-led",
       "id": "led_orange",
-      "top": 279.6,
-      "left": -43.8,
+      "top": 270,
+      "left": -53.4,
       "rotate": 180,
       "attrs": { "color": "orange", "label": "REJECTED" }
     },
@@ -65,83 +74,90 @@
       "type": "wokwi-led",
       "id": "led_red",
       "top": 270,
-      "left": 81,
+      "left": 4.2,
       "rotate": 180,
       "attrs": { "color": "red", "label": "SAFE_STOP" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r1",
-      "top": 216,
-      "left": -163.75,
+      "top": 205,
+      "left": -240.85,
       "rotate": 270,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r2",
-      "top": 216,
-      "left": -106.15,
+      "top": 214.6,
+      "left": -164.05,
       "rotate": 270,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r3",
-      "top": 216,
-      "left": -48.55,
+      "top": 214.6,
+      "left": -106.45,
       "rotate": 270,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r4",
-      "top": 216,
-      "left": 9.05,
+      "top": 214.6,
+      "left": -48.85,
       "rotate": 270,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r5",
-      "top": 216,
-      "left": 57.05,
+      "top": 224.2,
+      "left": 8.75,
       "rotate": 270,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-text",
       "id": "txt_ultra",
-      "top": -192,
-      "left": -115.2,
+      "top": -144,
+      "left": -220.8,
       "attrs": { "text": "SENSOR PRESENCIA" }
     },
     {
       "type": "wokwi-text",
       "id": "txt_pot",
-      "top": -180,
-      "left": 180,
+      "top": -240,
+      "left": 134.4,
       "attrs": { "text": "TEMP MOTOR" }
     },
     {
       "type": "wokwi-text",
       "id": "txt_servo1",
-      "top": -48,
-      "left": 307.2,
-      "attrs": { "text": "SERVO 1: BRAZO ROBOTICO" }
+      "top": 67.2,
+      "left": 278.4,
+      "attrs": { "text": "BRAZO COBOT" }
     },
     {
       "type": "wokwi-text",
       "id": "txt_servo2",
       "top": 38.4,
-      "left": -326.4,
-      "attrs": { "text": "SERVO 2: CLASIFICADOR" }
+      "left": -384,
+      "attrs": { "text": "CLASIFICADOR" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_motor",
+      "top": 220.8,
+      "left": 518.4,
+      "attrs": { "text": "MOTOR BANDA" }
     },
     {
       "type": "wokwi-text",
       "id": "txt_estop",
-      "top": 115.2,
-      "left": 278.4,
+      "top": 125,
+      "left": 200,
       "attrs": { "text": "SW1: E-STOP (IZQ = PARO)" }
     },
     {
@@ -172,6 +188,15 @@
     [ "servo2:V+", "esp:5V", "red", [ "h0" ] ],
     [ "servo2:GND", "esp:GND.2", "black", [ "h0" ] ],
     [ "servo2:PWM", "esp:12", "white", [ "h0" ] ],
+    [ "drv1:STEP", "esp:19", "blue", [ "h0" ] ],
+    [ "drv1:DIR", "esp:23", "green", [ "h0" ] ],
+    [ "drv1:SLEEP", "drv1:RESET", "red", [ "h0" ] ],
+    [ "drv1:VDD", "esp:3V3", "red", [ "h0" ] ],
+    [ "drv1:GND.1", "esp:GND.2", "black", [ "h0" ] ],
+    [ "drv1:1A", "motor_banda:A+", "blue", [ "h0" ] ],
+    [ "drv1:1B", "motor_banda:A-", "green", [ "h0" ] ],
+    [ "drv1:2A", "motor_banda:B+", "red", [ "h0" ] ],
+    [ "drv1:2B", "motor_banda:B-", "yellow", [ "h0" ] ],
     [ "led_yellow:A", "esp:27", "yellow", [ "v0" ] ],
     [ "led_yellow:C", "r1:1", "black", [ "v0" ] ],
     [ "r1:2", "esp:GND.1", "black", [ "v0" ] ],
