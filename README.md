@@ -96,4 +96,5 @@ Covered test scenarios:
 * **Simulated Vision Sensor:** Defect inspection relies on a manual digital switch (`SW2`) rather than an optical camera or load-cell signature analysis.
 
 ## 9. AI Tools Used
-* **Google Gemini:** Used as an engineering assistant to structure the modular Python repository layout, integrate the Wokwi stepper motor conveyor simulation, validate MQTT `paho-mqtt` v2 callback syntax, generate Mermaid.js architecture diagrams, and draft unit test cases for fault scenarios. All generated code, thresholds, and state transitions were verified and tested directly against the live Wokwi simulation.
+* **Google Gemini:** Used to assist with setting up the MQTT communication protocol configuration (`paho-mqtt` client callbacks and `test.mosquitto.org` broker integration), structuring the automated unit tests in `tests/test_controller.py`, and generating the Mermaid.js diagrams in `docs/architecture.md`. All MQTT topics, fault thresholds, and test assertions were manually verified against the live Wokwi simulation.
+
