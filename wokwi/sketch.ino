@@ -8,7 +8,7 @@ const char* mqtt_server = "test.mosquitto.org";
 const char* topic_datos = "bosch/cobot/workstation/telemetry";
 const char* topic_comandos = "bosch/cobot/workstation/command";
 
-// Pines
+
 const int trigPin = 5;
 const int echoPin = 18;
 const int potPin = 34;
@@ -90,7 +90,6 @@ float medirDistancia() {
 }
 
 void moverBanda() {
-  // Da unos pasos mientras la banda está activa
   digitalWrite(dirPin, HIGH);
   for (int i = 0; i < 15; i++) {
     digitalWrite(stepPin, HIGH);
@@ -132,7 +131,7 @@ void loop() {
   }
   client.loop();
 
-  // Si estamos en IDLE, el motor de la banda gira continuamente buscando pieza
+
   if (estado == "IDLE") {
     bandaActiva = true;
     moverBanda();
@@ -140,8 +139,8 @@ void loop() {
     bandaActiva = false;
   }
 
-  // Cada 1.5 segundos evaluamos sensores, estados y mandamos MQTT
-  if (millis() - ultimoEnvio >= 1500) {
+  
+  if (millis() - ultimoEnvio >= 500) {
     ultimoEnvio = millis();
 
     float dist = medirDistancia();
@@ -149,7 +148,7 @@ void loop() {
     float tempMotor = 20.0 + (lecturaPot / 4095.0) * 75.0;
     bool paroActivo = (digitalRead(swEstop) == LOW);
     bool hayDefecto = (digitalRead(swCalidad) == LOW);
-    bool piezaDetectada = (dist < 5.0);
+    bool piezaDetectada = (dist < 10.0);
 
     if (piezaDetectada && !habiaPieza) {
       prodActual = productos[idxProd];
@@ -161,7 +160,6 @@ void loop() {
     }
     habiaPieza = piezaDetectada;
 
-    // Seguridad primero
     if (paroActivo) {
       estado = "SAFE_STOP";
       falla = "E_STOP_ACTIVE";
@@ -173,7 +171,6 @@ void loop() {
       falla = "NONE";
     }
 
-    // Secuencia normal
     if (estado != "SAFE_STOP") {
       if (!piezaDetectada) {
         estado = "IDLE";
@@ -198,7 +195,6 @@ void loop() {
       }
     }
 
-    // Actualizar LEDs y Servos
     digitalWrite(ledAmarillo, estado == "READY");
     digitalWrite(ledVerde, estado == "WORKING");
     digitalWrite(ledAzul, estado == "COMPLETED");
